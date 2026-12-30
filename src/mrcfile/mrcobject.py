@@ -777,11 +777,12 @@ class MrcObject:
             for label in self.header.label[: self.header.nlabl]
         ]
 
-    def add_label(self, label: str) -> None:
+    def add_label(self, label: str, *, overwrite_last: bool = False) -> None:
         """Add a label to the MRC header.
 
         The new label will be stored after any labels already in the header. If all ten
-        labels are already in use, an exception will be raised.
+        labels are already in use, an exception will be raised unless
+        ``overwrite_last=True``.
 
         Future versions of this method might add checks to ensure that labels containing
         valid text are not overwritten even if the ``nlabl`` value is incorrect.
@@ -789,12 +790,14 @@ class MrcObject:
         Args:
             label: The label value to store, as a string containing only printable
                 ASCII characters.
+            overwrite_last: When all ten slots are in use, replace the tenth label
+                rather than raising an exception. The first nine are left unchanged.
 
         Raises:
             :exc:`ValueError`: If the label is longer than 80 bytes or contains
                 non-printable or non-ASCII characters.
-            :exc:`IndexError`: If the file already contains 10 labels and so an
-                additional label cannot be stored.
+            :exc:`IndexError`: If all ten labels are in use and ``overwrite_last``
+                is false.
         """
         if self.header is None:
             raise RuntimeError(
@@ -805,6 +808,9 @@ class MrcObject:
         label_bytes = str.encode(label, encoding="ascii", errors="strict")
         if len(label_bytes) > 80:
             raise ValueError("Label value has more than 80 bytes")
+        if overwrite_last and self.header.nlabl == len(self.header.label):
+            self.header.label[-1] = label
+            return
         self.header.label[self.header.nlabl] = label
         self.header.nlabl += 1
 
