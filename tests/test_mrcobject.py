@@ -690,6 +690,31 @@ class MrcObjectTest(unittest.TestCase):
         with self.assertRaises(IndexError):
             self.mrcobject.add_label("Test label")
 
+    def test_overwrite_last_label_only_after_header_is_full(self):
+        mrc = self.mrcobject
+        creator = mrc.get_labels()[0]
+        for i in range(1, 10):
+            mrc.add_label(f"Step {i}", overwrite_last=True)
+        assert mrc.get_labels() == [creator, *(f"Step {i}" for i in range(1, 10))]
+
+        for new in ("New last step", "Final step"):
+            mrc.add_label(new, overwrite_last=True)
+            assert mrc.header.nlabl == 10
+            assert mrc.get_labels() == [
+                creator,
+                *(f"Step {i}" for i in range(1, 9)),
+                new,
+            ]
+
+    def test_overwrite_last_label_validates_before_replacing(self):
+        mrc = self.mrcobject
+        for i in range(1, 10):
+            mrc.add_label(f"Step {i}")
+        original = mrc.get_labels()
+        with self.assertRaises(ValueError):
+            mrc.add_label("-" * 81, overwrite_last=True)
+        assert mrc.get_labels() == original
+
     def test_adding_non_ascii_label_raises_exception(self):
         with self.assertRaisesRegex(ValueError, "non-printable or non-ASCII"):
             self.mrcobject.add_label("Test label £")
